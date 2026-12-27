@@ -36992,6 +36992,12 @@
 /obj/structure/rack/clothing_hanger,
 /turf/open/floor/wood/smooth/old,
 /area/vtm/interior/shop/sanfran/fn_clothes_n)
+"gKc" = (
+/obj/darkpack_car/track/red_news/surveillance{
+	dir = 4
+	},
+/turf/open/misc/grass,
+/area/vtm/outside/pacificheights/forest)
 "gKe" = (
 /obj/item/storage/fancy/coffee_condi_display{
 	pixel_x = 4;
@@ -102613,6 +102619,12 @@
 	},
 /turf/open/floor/iron/small,
 /area/vtm/interior/endron_facility/restricted)
+"tIp" = (
+/obj/darkpack_car/track/red_news{
+	dir = 2
+	},
+/turf/open/floor/plating/sidewalk,
+/area/vtm/outside/unionsquare)
 "tIt" = (
 /obj/structure/ladder/manhole/down,
 /turf/open/floor/plating/asphalt,
@@ -217922,7 +217934,7 @@ atu
 sba
 atu
 atu
-atu
+gKc
 dlp
 eHF
 vSA
@@ -231386,7 +231398,7 @@ iog
 dur
 iog
 iog
-iog
+tIp
 iog
 iog
 iog
