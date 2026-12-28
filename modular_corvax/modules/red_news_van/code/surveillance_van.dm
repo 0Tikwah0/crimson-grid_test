@@ -8,6 +8,10 @@
 #define SURVEILLANCE_REMOTE_LEVEL 5
 /// Length of the microphone beam, in tiles
 #define SURVEILLANCE_BEAM_LENGTH 15
+/// How far along the beam speech is heard without losses, in tiles
+#define SURVEILLANCE_CLEAR_RANGE 7
+/// Percent of letters lost at the end of the beam
+#define SURVEILLANCE_MAX_LOSS 35
 /// Tiles heard on each side of the middle line of the beam
 #define SURVEILLANCE_BEAM_SIDE 1
 /// How many records the van keeps. The oldest one is erased first
@@ -183,17 +187,13 @@
 /**
  * Percent of letters lost at a distance along the beam.
  *
- * Clear up to 5 tiles, 10 to 35 at 6 to 10 tiles, 40 to 70 at 11 to 15 tiles.
+ * Clear while the speaker is on the screen, then grows evenly up to 35 at the end of the beam.
  *
  * Arguments:
  * * distance - Tiles from the van, from 1 to the beam length.
  */
 /obj/darkpack_car/track/red_news/surveillance/proc/beam_loss(distance)
-	if(distance <= 5)
-		return 0
-	if(distance <= 10)
-		return 10 + (distance - 6) * 6.25
-	return 40 + (distance - 11) * 7.5
+	return max(0, distance - SURVEILLANCE_CLEAR_RANGE) * SURVEILLANCE_MAX_LOSS / (SURVEILLANCE_BEAM_LENGTH - SURVEILLANCE_CLEAR_RANGE)
 
 /// Signal proc for [COMSIG_GLOB_LIVING_SPEECH]. Whispers are heard as well as normal speech.
 /obj/darkpack_car/track/red_news/surveillance/proc/on_speech(datum/source, mob/living/speaker, list/listening, message_raw, message_language, list/spans, list/message_mods, message_range)
@@ -598,6 +598,8 @@
 #undef SURVEILLANCE_SCAN_COOLDOWN
 #undef SURVEILLANCE_REMOTE_LEVEL
 #undef SURVEILLANCE_BEAM_LENGTH
+#undef SURVEILLANCE_CLEAR_RANGE
+#undef SURVEILLANCE_MAX_LOSS
 #undef SURVEILLANCE_BEAM_SIDE
 #undef SURVEILLANCE_MAX_RECORDS
 #undef SURVEILLANCE_PRINT_COOLDOWN
