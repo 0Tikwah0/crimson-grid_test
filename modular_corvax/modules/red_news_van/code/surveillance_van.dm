@@ -10,6 +10,35 @@
 #define SURVEILLANCE_BEAM_LENGTH 15
 /// Tiles heard on each side of the middle line of the beam
 #define SURVEILLANCE_BEAM_SIDE 1
+/// How many records the van keeps. The oldest one is erased first
+#define SURVEILLANCE_MAX_RECORDS 20
+/// Shortest time between two printed records
+#define SURVEILLANCE_PRINT_COOLDOWN (5 SECONDS)
+
+/**
+ * One sheet of what the surveillance van has heard, ready to be printed.
+ */
+/datum/surveillance_record
+	/// Heading of the printed sheet
+	var/title
+	/// Short name for the list in the window
+	var/label
+	/// Sheet number. A long recording goes on in a new record with the next number
+	var/sheet = 1
+	/// City time of the first line, as text
+	var/started
+	/// Number the window uses to name this record
+	var/id
+	/// Text of the sheet, heading included
+	var/text
+
+/datum/surveillance_record/New(title, label, sheet, id)
+	src.title = title
+	src.label = label
+	src.sheet = sheet
+	src.id = id
+	started = server_timestamp("hh:mm", ic_time = TRUE)
+	text = "<b>[title]</b><br>[server_timestamp("DD.MM.YYYY", ic_time = TRUE)][sheet > 1 ? ", лист [sheet]" : ""]<br><br>"
 
 /obj/darkpack_car
 	/// If TRUE, hitting the car never knocks its lock open
@@ -38,11 +67,25 @@
 	var/tap_timer
 	/// Direction the microphone points in, or NONE when it is off
 	var/mic_dir = NONE
+	/// Name of the area the van was in when the microphone was pointed
+	var/mic_area
 	/// Numbers given to voices, so listeners can tell them apart: voice = number
 	var/list/voice_numbers = list()
+	/// Records kept by the van, the oldest first
+	var/list/datum/surveillance_record/records = list()
+	/// Record the next line goes to. Null until the first line after the tap or microphone is turned
+	var/datum/surveillance_record/current_record
+	/// Record open on the screen, shared by everyone at the equipment. Null when none is open
+	var/datum/surveillance_record/viewed_record
+	/// Number of the last record made
+	var/last_record_id = 0
+	/// Limits how often the van prints
+	COOLDOWN_DECLARE(print_cooldown)
 
 /obj/darkpack_car/track/red_news/surveillance/Destroy()
 	stop_listening()
+	viewed_record = null
+	QDEL_LIST(records)
 	return ..()
 
 /obj/darkpack_car/track/red_news/surveillance/atom_break(damage_flag)
@@ -101,6 +144,8 @@
 	else
 		UnregisterSignal(SSdcs, COMSIG_GLOB_LIVING_SPEECH)
 	mic_dir = new_dir
+	mic_area = get_area_name(src)
+	current_record = null
 
 /**
  * How far along the beam a turf is, in tiles. Returns 0 for a turf outside the beam.
@@ -186,7 +231,7 @@
 	return "[voice_gender] #[voice_numbers[voice]]"
 
 /**
- * Lets everyone inside hear a line.
+ * Lets everyone inside hear a line and records it.
  *
  * The van itself is passed on as the speaker, so neither the name nor the place of the real one leaks.
  *
@@ -203,6 +248,7 @@
 	// Gestures and wordless emotes make no sound
 	if(message_mods[MODE_CUSTOM_SAY_ERASE_INPUT] || HAS_TRAIT(speaker, TRAIT_SIGN_LANG))
 		return
+	record_line(label, message)
 	var/list/heard_mods = list()
 	heard_mods[MODE_SPEAKER_NAME_OVERRIDE] = label
 	heard_mods[MODE_SPEAKER_GENDER_OVERRIDE] = speaker.get_voice_description()
@@ -215,6 +261,91 @@
 			continue
 		if(rider.Hear(src, message_language, message, null, null, null, spans?.Copy() || list(), heard_mods, INFINITY) & HEAR_HEARD)
 			rider.hear_tts(speaker, message_language, message, null, spans, heard_mods, INFINITY)
+
+/**
+ * Adds a line to the current record. Starts a record if there is none or the sheet is full.
+ *
+ * Arguments:
+ * * label - Name of the speaker, as the listeners see it.
+ * * message - The line, already distorted.
+ */
+/obj/darkpack_car/track/red_news/surveillance/proc/record_line(label, message)
+	// Paper reads these as markup, so lost letters would vanish. It looks for input fields after
+	// decoding, so only a space keeps a spoken "\[__]" from becoming one. That pair must go first
+	var/static/list/paper_markup = list(
+		"\[_" = "\[ _",
+		"*" = "&#42;",
+		"_" = "&#95;",
+		"`" = "&#96;",
+		"~" = "&#126;",
+		"\[" = "&#91;",
+		"\\" = "&#92;",
+	)
+	for(var/symbol in paper_markup)
+		message = replacetext_char(message, symbol, paper_markup[symbol])
+	var/line = "\[[server_timestamp("hh:mm:ss", ic_time = TRUE)]\] [label]: [message]<br>"
+	if(!current_record)
+		if(tapped_frequency)
+			var/list/numbers = found_calls[tapped_frequency]["numbers"]
+			start_record("Запись телефонного разговора между [numbers[1]] и [numbers[2]]", "[numbers[1]] и [numbers[2]]")
+		else
+			var/static/list/direction_names = list(
+				"[NORTH]" = "север",
+				"[SOUTH]" = "юг",
+				"[EAST]" = "восток",
+				"[WEST]" = "запад",
+				"[NORTHEAST]" = "северо-восток",
+				"[NORTHWEST]" = "северо-запад",
+				"[SOUTHEAST]" = "юго-восток",
+				"[SOUTHWEST]" = "юго-запад",
+			)
+			var/direction_name = direction_names["[mic_dir]"]
+			start_record("Запись направленного микрофона, [mic_area], [direction_name]", "[mic_area], [direction_name]")
+	else if(length(current_record.text) + length(line) > MAX_PAPER_LENGTH)
+		start_record(current_record.title, current_record.label, current_record.sheet + 1)
+	current_record.text += line
+
+/**
+ * Starts a new record and erases the oldest one if there are too many.
+ *
+ * Arguments:
+ * * title - Heading of the printed sheet.
+ * * label - Short name for the list in the window.
+ * * sheet - Number of the sheet within one recording.
+ */
+/obj/darkpack_car/track/red_news/surveillance/proc/start_record(title, label, sheet = 1)
+	current_record = new(title, label, sheet, ++last_record_id)
+	records += current_record
+	if(length(records) > SURVEILLANCE_MAX_RECORDS)
+		var/datum/surveillance_record/oldest = records[1]
+		records -= oldest
+		if(viewed_record == oldest)
+			viewed_record = null
+		qdel(oldest)
+
+/**
+ * Prints a record on a sheet of paper into the hands of a passenger. The record stays in the van.
+ *
+ * Arguments:
+ * * record - What to print.
+ * * user - Who gets the sheet. Needs a free hand, or the sheet would fall out of the van.
+ */
+/obj/darkpack_car/track/red_news/surveillance/proc/print_record(datum/surveillance_record/record, mob/living/user)
+	if(!COOLDOWN_FINISHED(src, print_cooldown))
+		return
+	if(!length(user.get_empty_held_indexes()))
+		to_chat(user, span_warning("У вас заняты руки."))
+		return
+	COOLDOWN_START(src, print_cooldown, SURVEILLANCE_PRINT_COOLDOWN)
+	var/obj/item/paper/printed_paper = new(src)
+	printed_paper.name = "запись: [record.label]"
+	printed_paper.add_raw_text(record.text)
+	printed_paper.update_appearance()
+	user.put_in_hands(printed_paper)
+	user.log_message("printed the record \"[record.title]\" in [src]", LOG_GAME)
+	// Only for those inside: a printer heard from the street would give the van away
+	for(var/mob/living/rider in src)
+		rider.playsound_local(src, 'sound/machines/printer.ogg', 50, TRUE)
 
 /// Number of the level outside the city, or null if the map has none.
 /obj/darkpack_car/track/red_news/surveillance/proc/get_remote_level()
@@ -282,6 +413,7 @@
 			continue
 		found_calls[frequency] = list(
 			"label" = "[first_phone.sim_card.phone_number] <-> [second_phone.sim_card.phone_number]",
+			"numbers" = list(first_phone.sim_card.phone_number, second_phone.sim_card.phone_number),
 			"phones" = list(WEAKREF(first_phone), WEAKREF(second_phone)),
 		)
 	if(tapped_call)
@@ -312,6 +444,7 @@
 	if(!tapped_frequency)
 		return
 	tapped_frequency = null
+	current_record = null
 	deltimer(tap_timer)
 	tap_timer = null
 	for(var/obj/item/radio/phone_radio as anything in tapped_radios)
@@ -380,6 +513,17 @@
 	data["can_scan"] = COOLDOWN_FINISHED(src, scan_cooldown)
 	data["tapped"] = tapped_frequency
 	data["mic_dir"] = mic_dir
+	data["can_print"] = COOLDOWN_FINISHED(src, print_cooldown)
+	data["records"] = list()
+	for(var/datum/surveillance_record/record as anything in records)
+		data["records"] += list(list(
+			"id" = record.id,
+			"started" = record.started,
+			"label" = record.label,
+			"sheet" = record.sheet,
+		))
+	// Only the open record carries its text, so the window does not get all of them on each update
+	data["viewed"] = viewed_record && list("id" = viewed_record.id, "text" = viewed_record.text)
 	return data
 
 /obj/darkpack_car/track/red_news/surveillance/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
@@ -409,6 +553,16 @@
 			return TRUE
 		if("stop")
 			stop_listening()
+			return TRUE
+		if("view")
+			for(var/datum/surveillance_record/record as anything in records)
+				if(record.id == params["id"])
+					viewed_record = record
+					break
+			return TRUE
+		if("print")
+			if(viewed_record)
+				print_record(viewed_record, user)
 			return TRUE
 
 /**
@@ -445,3 +599,5 @@
 #undef SURVEILLANCE_REMOTE_LEVEL
 #undef SURVEILLANCE_BEAM_LENGTH
 #undef SURVEILLANCE_BEAM_SIDE
+#undef SURVEILLANCE_MAX_RECORDS
+#undef SURVEILLANCE_PRINT_COOLDOWN
