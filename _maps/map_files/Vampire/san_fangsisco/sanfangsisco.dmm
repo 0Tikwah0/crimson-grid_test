@@ -87523,7 +87523,9 @@
 /turf/open/floor/city/toilet,
 /area/vtm/interior/house/sanfran/gh_11)
 "qIS" = (
+/obj/structure/table/wood,
 /obj/fusebox,
+/obj/machinery/pc_printer/fbi,
 /turf/open/floor/wood/smooth/old,
 /area/vtm/interior/police/fed)
 "qIU" = (
@@ -109151,7 +109153,7 @@
 	pixel_x = 7
 	},
 /obj/machinery/light/small/directional/north,
-/obj/machinery/computer/pc,
+/obj/machinery/computer/pc/fbi,
 /turf/open/floor/wood/smooth/old,
 /area/vtm/interior/police/fed)
 "uVg" = (
