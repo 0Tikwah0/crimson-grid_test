@@ -121241,7 +121241,7 @@
 /area/vtm/interior/sewer/nosferatu_warren)
 "xjY" = (
 /obj/structure/table/wood,
-/obj/machinery/computer/pc,
+/obj/machinery/computer/pc/endron_lead,
 /obj/effect/mapping_helpers/pc/network_id/endron,
 /turf/open/floor/carpet/green,
 /area/vtm/interior/endron_facility/restricted)

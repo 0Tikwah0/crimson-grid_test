@@ -58877,7 +58877,7 @@
 /area/vtm/interior/giovanni)
 "mIo" = (
 /obj/structure/table/wood,
-/obj/machinery/computer/pc{
+/obj/machinery/computer/pc/endron_lead{
 	dir = 8
 	},
 /turf/open/floor/wood/smooth/old,

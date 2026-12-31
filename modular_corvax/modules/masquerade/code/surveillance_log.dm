@@ -604,6 +604,7 @@
 /// Computers of the FBI office, placed on the maps. The program is on no disk, so it stays there
 /obj/machinery/computer/pc/fbi
 	name = "FBI computer"
+	endpost_admin = TRUE
 
 /obj/machinery/computer/pc/fbi/install_default_programs()
 	. = ..()

@@ -48,7 +48,7 @@ A post, a comment or a reply may carry one photo from the gallery; text may then
 #### EndPost on computers
 
 - `code/endpost_computer.dm`, `PcEndpost.tsx`. Signing in takes a code texted to a phone. The phone is the account, so nothing is copied to the computer.
-- Computers with the surveillance program also offer admin accounts, `admin_01` and so on. They delete any post and see phone numbers. Their name glows red by the kind of account, not by the name. Players cannot register a name that begins with `admin_`.
+- Computers with `endpost_admin` set also offer admin accounts, `admin_01` and so on: the FBI's, the debug one and `/obj/machinery/computer/pc/endron_lead` in the office of the head of Endron on the Oakland and San Francisco maps. They delete any post and see phone numbers. Their name glows red by the kind of account, not by the name. Players cannot register a name that begins with `admin_`.
 
 #### Calls
 

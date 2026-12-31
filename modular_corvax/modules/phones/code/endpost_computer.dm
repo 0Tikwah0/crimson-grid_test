@@ -132,10 +132,6 @@ GLOBAL_LIST_EMPTY(endpost_programs)
 		if(session.id == id)
 			return session
 
-/// Admin accounts are entered only from the FBI's computers, the ones with the surveillance program
-/datum/pc_program/endpost/proc/admin_available()
-	return !!computer.get_program(/datum/pc_program/wiretap)
-
 /datum/pc_program/endpost/ui_data(mob/user)
 	var/list/accounts = list()
 	var/has_admin = FALSE
@@ -157,7 +153,7 @@ GLOBAL_LIST_EMPTY(endpost_programs)
 		"username" = get_username(),
 		"signing_in" = signing_in || !active,
 		"code_sent" = !!pending_code,
-		"admin_available" = !has_admin && admin_available(),
+		"admin_available" = !has_admin && computer.endpost_admin,
 		"can_moderate" = !!active?.admin,
 		"pending_number" = pending_number,
 		"error" = error,
@@ -214,7 +210,7 @@ GLOBAL_LIST_EMPTY(endpost_programs)
 			return TRUE
 
 		if("admin_login")
-			if(!admin_available())
+			if(!computer.endpost_admin)
 				return TRUE
 			admin_account ||= new
 			use_account(admin_account)
@@ -295,6 +291,17 @@ GLOBAL_LIST_EMPTY(endpost_programs)
 	viewer.window.send_message("update", list(
 		"static_data" = list("endpost_feed" = endpost_feed_data(get_account(), !!active?.admin)),
 	))
+
+/obj/machinery/computer/pc
+	/// Whether EndPost here offers an admin account
+	var/endpost_admin = FALSE
+
+/obj/machinery/computer/pc/debug
+	endpost_admin = TRUE
+
+/// Computer of the head of Endron, the company that owns EndPost. Placed on the maps
+/obj/machinery/computer/pc/endron_lead
+	endpost_admin = TRUE
 
 // Runs before the darkpack Initialize(), which lists each computer's own programs.
 // The debug computer installs every program there is, this one included
